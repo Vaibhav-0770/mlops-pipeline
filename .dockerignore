@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!requirements.txt
+!api.py
+!registry.py
+!train.py

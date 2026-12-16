@@ -1,0 +1,27 @@
+name: mlops-pipeline
+
+x-pipeline: &pipeline
+  image: mlops-pipeline:local
+  build: .
+
+services:
+  api:
+    <<: *pipeline
+    ports:
+      - "127.0.0.1:${MLOPS_PORT:-8001}:8000"
+    volumes:
+      - model_registry:/model-store:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/model', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  train:
+    <<: *pipeline
+    profiles: ["training"]
+    entrypoint: ["python", "train.py", "--runs-dir", "/model-store/runs", "train"]
+    volumes:
+      - model_registry:/model-store
+
+volumes:
+  model_registry:

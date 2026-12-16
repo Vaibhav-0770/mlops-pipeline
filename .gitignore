@@ -1,0 +1,7 @@
+/runs/
+/.deps/
+/.venv/
+__pycache__/
+.env
+/container-training.json
+/verified-image.tar.gz
