@@ -35,10 +35,20 @@ samples = np.flatnonzero(digits.target == digit)
 sample = st.slider("Example", min_value=1, max_value=len(samples), value=1)
 row = samples[sample - 1]
 
-image = (digits.images[row] * (255 / 16)).astype(np.uint8)
-preview = image.repeat(20, axis=0).repeat(20, axis=1)
 left, right = st.columns(2)
-left.image(preview, caption="8 × 8 source image", width=160, clamp=True)
+pixels = (digits.data[row] * (255 / 16)).astype(np.uint8)
+cells = "".join(
+    f'<span style="background-color: rgb({pixel}, {pixel}, {pixel});"></span>'
+    for pixel in pixels
+)
+left.html(
+    '<div role="img" aria-label="8 × 8 source image" '
+    'style="display:grid;grid-template-columns:repeat(8,1fr);'
+    'grid-template-rows:repeat(8,1fr);width:min(100%,160px);aspect-ratio:1;'
+    'outline:1px solid #767676;">'
+    f"{cells}</div>"
+)
+left.caption("8 × 8 source image")
 prediction = int(model.predict(digits.data[row : row + 1])[0])
 right.metric("Prediction", str(prediction))
 right.caption(f"Dataset label: {digit}")
