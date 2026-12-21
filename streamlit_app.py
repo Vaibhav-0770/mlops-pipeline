@@ -10,6 +10,44 @@ from train import train
 
 
 @st.cache_resource
+def drawing_component(js):
+    return st.components.v2.component(
+        "draw_digit",
+        html="""
+            <canvas width="192" height="192" aria-label="Digit drawing canvas"></canvas>
+            <div class="controls">
+                <button type="button" data-predict disabled>Predict drawing</button>
+                <button type="button" data-clear>Clear drawing</button>
+            </div>
+        """,
+        css="""
+            canvas {
+                display: block;
+                width: min(100%, 240px);
+                height: auto;
+                aspect-ratio: 1;
+                background: #000;
+                outline: 1px solid #767676;
+                cursor: crosshair;
+                touch-action: none;
+            }
+            .controls { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+            button {
+                padding: .45rem .75rem;
+                border: 1px solid var(--st-border-color, #767676);
+                border-radius: .5rem;
+                background: var(--st-background-color);
+                color: var(--st-text-color);
+                font: inherit;
+                cursor: pointer;
+            }
+            button:disabled { opacity: .5; cursor: default; }
+        """,
+        js=js,
+    )
+
+
+@st.cache_resource
 def demo_model():
     with TemporaryDirectory() as directory:
         runs = Path(directory)
@@ -21,7 +59,6 @@ def demo_model():
 
 st.set_page_config(page_title="MLOps Pipeline · Digit Classifier")
 st.title("Handwritten digit classifier")
-st.write("Choose a handwritten sample and see how the model classifies it.")
 
 with st.spinner("Training and checking the demo model…"):
     model, report = demo_model()
@@ -29,29 +66,47 @@ if model is None:
     st.error("The demo model did not pass the quality gate.")
     st.stop()
 
-digits = load_digits()
-digit = st.selectbox("Sample digit", options=list(range(10)))
-samples = np.flatnonzero(digits.target == digit)
-sample = st.slider("Example", min_value=1, max_value=len(samples), value=1)
-row = samples[sample - 1]
+mode = st.radio("Input", ["Browse examples", "Draw a digit"], horizontal=True)
+if mode == "Browse examples":
+    digits = load_digits()
+    digit = st.selectbox("Sample digit", options=list(range(10)))
+    samples = np.flatnonzero(digits.target == digit)
+    sample = st.slider("Example", min_value=1, max_value=len(samples), value=1)
+    st.caption(
+        "The slider picks a different handwritten sample of the same digit. "
+        "Some 8×8 images naturally look blurrier than others."
+    )
+    row = samples[sample - 1]
 
-left, right = st.columns(2)
-pixels = (digits.data[row] * (255 / 16)).astype(np.uint8)
-cells = "".join(
-    f'<span style="background-color: rgb({pixel}, {pixel}, {pixel});"></span>'
-    for pixel in pixels
-)
-left.html(
-    '<div role="img" aria-label="8 × 8 source image" '
-    'style="display:grid;grid-template-columns:repeat(8,1fr);'
-    'grid-template-rows:repeat(8,1fr);width:min(100%,160px);aspect-ratio:1;'
-    'outline:1px solid #767676;">'
-    f"{cells}</div>"
-)
-left.caption("8 × 8 source image")
-prediction = int(model.predict(digits.data[row : row + 1])[0])
-right.metric("Prediction", str(prediction))
-right.caption(f"Dataset label: {digit}")
+    left, right = st.columns(2)
+    pixels = (digits.data[row] * (255 / 16)).astype(np.uint8)
+    cells = "".join(
+        f'<span style="background-color: rgb({pixel}, {pixel}, {pixel});"></span>'
+        for pixel in pixels
+    )
+    left.html(
+        '<div role="img" aria-label="8 × 8 source image" '
+        'style="display:grid;grid-template-columns:repeat(8,1fr);'
+        'grid-template-rows:repeat(8,1fr);width:min(100%,160px);aspect-ratio:1;'
+        'outline:1px solid #767676;">'
+        f"{cells}</div>"
+    )
+    left.caption("8 × 8 source image")
+    prediction = int(model.predict(digits.data[row : row + 1])[0])
+    right.metric("Prediction", str(prediction))
+    right.caption(f"Dataset label: {digit}")
+else:
+    st.write("Draw a single digit from 0 to 9, then select **Predict drawing**.")
+    js = Path(__file__).with_name("digit_canvas.mjs").read_text(encoding="utf-8")
+    drawing = drawing_component(js)(key="digit_canvas", on_pixels_change=lambda: None)
+    pixels = drawing.pixels
+    if (
+        isinstance(pixels, list)
+        and len(pixels) == 64
+        and all(type(pixel) is int and 0 <= pixel <= 16 for pixel in pixels)
+        and any(pixels)
+    ):
+        st.metric("Drawing prediction", str(int(model.predict([pixels])[0])))
 
 st.subheader("Held-out evaluation")
 macro, recall = st.columns(2)

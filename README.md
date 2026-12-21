@@ -24,7 +24,7 @@ Try an experiment with stronger regularization using `python train.py train --re
 
 ## Streamlit demo
 
-Run `python -m streamlit run streamlit_app.py` after installing `requirements.txt`. The demo trains and caches a model after it passes the same quality gate, then lets you browse handwritten samples and inspect predictions and evaluation metrics.
+Run `python -m streamlit run streamlit_app.py` after installing `requirements.txt`. The demo trains and caches a model after it passes the same quality gate. Browse handwritten samples or draw your own digit on the canvas, then inspect the prediction and evaluation metrics.
 
 For Streamlit Community Cloud, use branch `main` and entrypoint `streamlit_app.py`. The demo requires no secrets or separate API server. For the trainer and FastAPI alone, install `requirements-service.txt`.
 
