@@ -8,7 +8,7 @@ WORKDIR /app
 COPY requirements-service.txt ./
 RUN python -m pip install --no-cache-dir -r requirements-service.txt \
     && install -d -o 10001 -g 10001 /model-store/runs
-COPY api.py registry.py train.py ./
+COPY api.py registry.py train.py reviewed-feedback.json ./
 
 USER 10001:10001
 EXPOSE 8000

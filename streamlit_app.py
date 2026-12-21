@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -6,7 +7,7 @@ import numpy as np
 from sklearn.datasets import load_digits
 import streamlit as st
 
-from train import train
+from train import train, valid_pixels
 
 
 @st.cache_resource
@@ -107,20 +108,51 @@ else:
     with left:
         drawing = drawing_component(js)(key="digit_canvas", on_pixels_change=lambda: None)
     pixels = drawing.pixels
-    if (
-        isinstance(pixels, list)
-        and len(pixels) == 64
-        and all(type(pixel) is int and 0 <= pixel <= 16 for pixel in pixels)
-        and any(pixels)
-    ):
+    feedback = st.session_state.setdefault("drawing_feedback", {})
+    if valid_pixels(pixels):
+        predicted_digit = int(model.predict([pixels])[0])
         probabilities = model.predict_proba([pixels])[0]
-        best = int(probabilities.argmax())
+        predicted_index = int(np.flatnonzero(model.classes_ == predicted_digit)[0])
         with right:
             pixel_preview(pixels, "8 × 8 model input")
             prediction, confidence = st.columns(2)
-            prediction.metric("Prediction", str(model.classes_[best]))
-            confidence.metric("Model confidence", f"{probabilities[best]:.1%}")
+            prediction.metric("Prediction", str(predicted_digit))
+            confidence.metric("Model confidence", f"{probabilities[predicted_index]:.1%}")
             st.caption("The model can be confident and still be wrong on a sketch.")
+
+        drawing_key = tuple(pixels)
+        saved = feedback.get(drawing_key)
+        with st.form(f"drawing_feedback_{drawing_key}"):
+            label = st.selectbox("Which number did you draw?", list(range(10)),
+                                 index=saved["label"] if saved else None)
+            submitted = st.form_submit_button("Record answer")
+        if submitted and label is not None:
+            feedback[drawing_key] = {
+                "pixels": pixels,
+                "label": label,
+                "prediction": predicted_digit,
+                "model_run_id": report["run_id"],
+            }
+        saved = feedback.get(drawing_key)
+        if saved:
+            if saved["label"] == saved["prediction"]:
+                st.success(f"Matched your answer of {saved['label']}.")
+            else:
+                st.info(f"Recorded: you drew {saved['label']}, and the model predicted {saved['prediction']}.")
+        else:
+            st.caption("Answers stay in this session. Download your corrections if you want to share them.")
+
+    if feedback:
+        corrections = [row for row in feedback.values() if row["label"] != row["prediction"]]
+        st.caption(f"Session feedback: {len(feedback) - len(corrections)} matches, {len(corrections)} corrections.")
+        if corrections:
+            st.download_button(
+                "Download corrections",
+                data=json.dumps({"examples": corrections}, indent=2),
+                file_name="digit-corrections.json",
+                mime="application/json",
+                on_click="ignore",
+            )
 
 st.subheader("Held-out evaluation")
 macro, recall = st.columns(2)

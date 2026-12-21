@@ -28,9 +28,15 @@ Run `python -m streamlit run streamlit_app.py` after installing `requirements.tx
 
 For Streamlit Community Cloud, use branch `main` and entrypoint `streamlit_app.py`. The demo requires no secrets or separate API server. For the trainer and FastAPI alone, install `requirements-service.txt`.
 
+### Drawing feedback and retraining
+
+After predicting a drawing, choose the digit you intended and select **Record answer**. The app reports whether it matched and lets you download corrections as JSON. Feedback stays in the browser session's Streamlit state until exported, with no shared collection service.
+
+Review the image pixels and labels before using a correction. To try a reviewed file locally, run `python train.py train --feedback-file reviewed-corrections.json`. To include approved examples in CI/CD, merge them into `reviewed-feedback.json` and submit the change for review. Training deduplicates repeated drawings, rejects conflicting labels, and excludes images already in the bundled dataset from the feedback set. Corrections are included only in training, and release candidates still have to pass the original holdout gate and prediction smoke test. Only commit examples you have permission to publish.
+
 ## Training and quality gate
 
-The candidate fits a scaler and logistic regression on the training partition. A most-frequent-class classifier provides a baseline on the same stratified 25% holdout. The split uses seed 42. Use validation data for tuning before drawing conclusions from the holdout.
+The candidate fits an RBF support vector classifier on the training partition, with deterministic shear and translation augmentations to help with rough or shifted strokes. A most-frequent-class classifier provides a baseline on the same stratified 25% holdout. The split uses seed 42. Use validation data for tuning before drawing conclusions from the holdout.
 
 | Metric | Minimum |
 | --- | ---: |
@@ -41,7 +47,7 @@ The command returns exit code 0 when both thresholds pass and exit code 1 when e
 
 ## Experiment history
 
-Each completed evaluation gets a unique directory under `runs/`, including failed candidates. `report.json` records the model parameters, environment, dataset and split hashes, training script hash, baseline and candidate metrics, and gate result. Confusion matrices follow the label order in the report. `model.joblib` contains the fitted scaler and classifier. The two files are published together after both writes complete.
+Each completed evaluation gets a unique directory under `runs/`, including failed candidates. `report.json` records the model parameters, environment, dataset and split hashes, augmentation settings, reviewed-feedback count and hash, training script hash, baseline and candidate metrics, and gate result. Confusion matrices follow the label order in the report. `model.joblib` contains the fitted classifier. The two files are published together after both writes complete.
 
 Use the same Python and dependency versions to repeat a run. Compare the dataset and split hashes and evaluation metrics across reports. Run IDs and timestamps differ by design, and serialized models can vary across platforms.
 
