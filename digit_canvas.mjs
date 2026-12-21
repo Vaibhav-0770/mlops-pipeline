@@ -19,13 +19,16 @@ function modelPixels(canvas, context) {
     const width = right - left + 1;
     const height = bottom - top + 1;
     const scale = 180 / Math.max(width, height);
+    // The training digits are centered and rarely touch the side columns.
+    const normalizedWidth = Math.min(width * scale, size * 6 / 8);
+    const normalizedHeight = height * scale;
     const normalized = document.createElement("canvas");
     normalized.width = normalized.height = size;
     const normalizedContext = normalized.getContext("2d");
     normalizedContext.drawImage(
         canvas, left, top, width, height,
-        (size - width * scale) / 2, (size - height * scale) / 2,
-        width * scale, height * scale,
+        (size - normalizedWidth) / 2, (size - normalizedHeight) / 2,
+        normalizedWidth, normalizedHeight,
     );
 
     const centered = normalizedContext.getImageData(0, 0, size, size).data;

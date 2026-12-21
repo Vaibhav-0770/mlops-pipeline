@@ -57,6 +57,22 @@ def demo_model():
         return load(runs / report["run_id"] / "model.joblib"), report
 
 
+def pixel_preview(pixels, label):
+    grayscale = (np.asarray(pixels) * (255 / 16)).astype(np.uint8)
+    cells = "".join(
+        f'<span style="background-color: rgb({pixel}, {pixel}, {pixel});"></span>'
+        for pixel in grayscale
+    )
+    st.html(
+        f'<div role="img" aria-label="{label}" '
+        'style="display:grid;grid-template-columns:repeat(8,1fr);'
+        'grid-template-rows:repeat(8,1fr);width:min(100%,160px);aspect-ratio:1;'
+        'outline:1px solid #767676;">'
+        f"{cells}</div>"
+    )
+    st.caption(label)
+
+
 st.set_page_config(page_title="MLOps Pipeline · Digit Classifier")
 st.title("Handwritten digit classifier")
 
@@ -79,26 +95,17 @@ if mode == "Browse examples":
     row = samples[sample - 1]
 
     left, right = st.columns(2)
-    pixels = (digits.data[row] * (255 / 16)).astype(np.uint8)
-    cells = "".join(
-        f'<span style="background-color: rgb({pixel}, {pixel}, {pixel});"></span>'
-        for pixel in pixels
-    )
-    left.html(
-        '<div role="img" aria-label="8 × 8 source image" '
-        'style="display:grid;grid-template-columns:repeat(8,1fr);'
-        'grid-template-rows:repeat(8,1fr);width:min(100%,160px);aspect-ratio:1;'
-        'outline:1px solid #767676;">'
-        f"{cells}</div>"
-    )
-    left.caption("8 × 8 source image")
+    with left:
+        pixel_preview(digits.data[row], "8 × 8 source image")
     prediction = int(model.predict(digits.data[row : row + 1])[0])
     right.metric("Prediction", str(prediction))
     right.caption(f"Dataset label: {digit}")
 else:
     st.write("Draw a single digit from 0 to 9, then select **Predict drawing**.")
     js = Path(__file__).with_name("digit_canvas.mjs").read_text(encoding="utf-8")
-    drawing = drawing_component(js)(key="digit_canvas", on_pixels_change=lambda: None)
+    left, right = st.columns(2)
+    with left:
+        drawing = drawing_component(js)(key="digit_canvas", on_pixels_change=lambda: None)
     pixels = drawing.pixels
     if (
         isinstance(pixels, list)
@@ -106,7 +113,14 @@ else:
         and all(type(pixel) is int and 0 <= pixel <= 16 for pixel in pixels)
         and any(pixels)
     ):
-        st.metric("Drawing prediction", str(int(model.predict([pixels])[0])))
+        probabilities = model.predict_proba([pixels])[0]
+        best = int(probabilities.argmax())
+        with right:
+            pixel_preview(pixels, "8 × 8 model input")
+            prediction, confidence = st.columns(2)
+            prediction.metric("Prediction", str(model.classes_[best]))
+            confidence.metric("Model confidence", f"{probabilities[best]:.1%}")
+            st.caption("The model can be confident and still be wrong on a sketch.")
 
 st.subheader("Held-out evaluation")
 macro, recall = st.columns(2)
