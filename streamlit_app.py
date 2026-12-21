@@ -7,7 +7,7 @@ import numpy as np
 from sklearn.datasets import load_digits
 import streamlit as st
 
-from train import train, valid_pixels
+from train import REVIEWED_FEEDBACK, train, valid_pixels
 
 
 @st.cache_resource
@@ -49,10 +49,12 @@ def drawing_component(js):
 
 
 @st.cache_resource
-def demo_model():
+def demo_model(feedback_data):
     with TemporaryDirectory() as directory:
         runs = Path(directory)
-        report = train(runs, 1.0)
+        feedback_file = runs / "reviewed-feedback.json"
+        feedback_file.write_bytes(feedback_data)
+        report = train(runs, 1.0, feedback_file)
         if not report["gate"]["passed"]:
             return None, report
         return load(runs / report["run_id"] / "model.joblib"), report
@@ -78,7 +80,7 @@ st.set_page_config(page_title="MLOps Pipeline · Digit Classifier")
 st.title("Handwritten digit classifier")
 
 with st.spinner("Training and checking the demo model…"):
-    model, report = demo_model()
+    model, report = demo_model(REVIEWED_FEEDBACK.read_bytes())
 if model is None:
     st.error("The demo model did not pass the quality gate.")
     st.stop()
