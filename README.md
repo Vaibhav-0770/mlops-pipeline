@@ -1,5 +1,7 @@
 # MLOps Pipeline
 
+**[Try the live Streamlit demo](https://mlops-vj.streamlit.app/)**
+
 Train a handwritten digit classifier, record each experiment, and fail CI when a candidate falls below the quality thresholds. The scikit-learn Digits dataset ships with the pinned dependencies, so training runs offline after installation.
 
 ## Run locally
