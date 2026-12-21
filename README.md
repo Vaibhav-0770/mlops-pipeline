@@ -20,6 +20,12 @@ python train.py runs
 
 Try an experiment with stronger regularization using `python train.py train --regularization-c 0.1`. Use `python train.py --runs-dir path/to/runs runs` to list experiments from a different store. Pass the same global option before `train` to write there.
 
+## Streamlit demo
+
+Run `python -m streamlit run streamlit_app.py` after installing `requirements.txt`. The demo trains and caches a model after it passes the same quality gate, then lets you browse handwritten samples and inspect predictions and evaluation metrics.
+
+For Streamlit Community Cloud, use branch `main` and entrypoint `streamlit_app.py`. The demo requires no secrets or separate API server. For the trainer and FastAPI alone, install `requirements-service.txt`.
+
 ## Training and quality gate
 
 The candidate fits a scaler and logistic regression on the training partition. A most-frequent-class classifier provides a baseline on the same stratified 25% holdout. The split uses seed 42. Use validation data for tuning before drawing conclusions from the holdout.

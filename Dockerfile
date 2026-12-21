@@ -5,8 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     MLOPS_RUNS_DIR=/model-store/runs
 
 WORKDIR /app
-COPY requirements.txt ./
-RUN python -m pip install --no-cache-dir -r requirements.txt \
+COPY requirements-service.txt ./
+RUN python -m pip install --no-cache-dir -r requirements-service.txt \
     && install -d -o 10001 -g 10001 /model-store/runs
 COPY api.py registry.py train.py ./
 
