@@ -82,6 +82,25 @@ Successful pushes to the repository's default branch publish the same tested ima
 
 The published image contains the trainer and API. Run training against the deployment's model registry volume before serving predictions.
 
+## Staging deployment
+
+After publication, the staging job runs on a fresh GitHub-hosted runner. It pulls the private GHCR image by digest, trains it in Compose, and checks that both `/model` and `/predict` report the passing run ID. The job removes its temporary containers and volume when it finishes.
+
+To run a persistent staging instance on a Linux Docker host, authenticate Docker to GHCR with an account that can pull the package. From the repository root, substitute the full image reference from the staging job summary.
+
+```sh
+export COMPOSE_PROJECT_NAME=mlops-staging
+export MLOPS_PORT=8002
+export MLOPS_IMAGE='ghcr.io/<owner>/mlops-pipeline@sha256:<digest>'
+
+docker pull "$MLOPS_IMAGE"
+docker compose run --rm -T --pull never train > container-training.json &&
+  docker compose up -d --no-build --pull never --wait api &&
+  python3 smoke_predict.py container-training.json --base-url http://127.0.0.1:8002
+```
+
+The staging project has its own model registry volume. Use `docker compose down` to stop it while preserving the saved runs.
+
 ## Sample prediction
 
 Paste this into `POST /predict` in the API explorer. The default model predicts **0**.

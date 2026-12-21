@@ -26,8 +26,14 @@ def main():
     if report["gate"]["passed"] is not True:
         raise SystemExit("The candidate in the training report did not pass the quality gate.")
 
+    base_url = args.base_url.rstrip("/")
+    with urlopen(f"{base_url}/model", timeout=10) as response:
+        active_model = json.load(response)
+    if active_model["run_id"] != report["run_id"]:
+        raise SystemExit(f"Unexpected active model: {active_model['run_id']}")
+
     request = Request(
-        f"{args.base_url.rstrip('/')}/predict",
+        f"{base_url}/predict",
         data=json.dumps({"pixels": SAMPLE_PIXELS}).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",

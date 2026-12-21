@@ -1,7 +1,7 @@
 name: mlops-pipeline
 
 x-pipeline: &pipeline
-  image: mlops-pipeline:local
+  image: ${MLOPS_IMAGE:-mlops-pipeline:local}
   build: .
 
 services:

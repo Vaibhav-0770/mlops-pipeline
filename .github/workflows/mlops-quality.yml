@@ -78,12 +78,15 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       packages: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: verified-image
 
       - name: Publish the verified image to GHCR
+        id: publish
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -92,5 +95,37 @@ jobs:
           docker tag mlops-pipeline:local "$image"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push --platform linux/amd64 "$image"
-          docker buildx imagetools inspect "$image"
+          digest="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image")"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'image=%s@%s\n' "${image%:*}" "$digest" >> "$GITHUB_OUTPUT"
           printf 'Published %s\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+
+  staging:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      COMPOSE_PROJECT_NAME: mlops-staging-${{ github.run_id }}-${{ github.run_attempt }}
+      MLOPS_IMAGE: ${{ needs.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull the published image by digest
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker pull "$MLOPS_IMAGE"
+      - name: Train and verify the staging API
+        run: |
+          docker compose run --rm -T --pull never train > container-training.json
+          docker compose up --detach --no-build --pull never --wait --wait-timeout 60 api
+          python3 smoke_predict.py container-training.json
+          printf 'Staging verified %s\n' "$MLOPS_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Show staging logs on failure
+        if: failure()
+        run: docker compose logs --no-color api
+      - name: Remove the temporary staging stack
+        if: always()
+        run: docker compose down --volumes
